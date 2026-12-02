@@ -28,7 +28,7 @@ impl MockDataGenerator {
 
         // Simulate gradual temperature changes with some noise
         let time_factor = (self.tick as f64 * 0.05).sin() * 10.0;
-        let noise = || rng.random_range(-2.0..2.0);
+        let mut noise = || rng.random_range(-2.0..2.0);
 
         // CPU temps fluctuate between 35-85°C
         let cpu_temp = (self.base_cpu_temp + time_factor + noise()).clamp(35.0, 95.0);

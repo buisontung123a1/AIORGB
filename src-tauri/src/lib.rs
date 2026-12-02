@@ -73,7 +73,7 @@ pub fn run() {
             let _tray = TrayIconBuilder::new()
                 .icon(app.default_window_icon().unwrap().clone())
                 .menu(&menu)
-                .menu_on_left_click(false)
+                .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "show" => {
                         if let Some(window) = app.get_webview_window("main") {
@@ -113,7 +113,6 @@ pub fn run() {
                 // For true transparency on Windows
                 #[cfg(target_os = "windows")]
                 {
-                    use tauri::WebviewWindowBuilder;
                     // Window is already configured in tauri.conf.json
                 }
 

@@ -162,9 +162,10 @@ impl HWiNFOReader {
 
                 let sensor_index = reading_elem.sensor_index as usize;
                 if sensor_index < sensors.len() {
+                    let sensor_id = sensors[sensor_index].id;
                     sensors[sensor_index].readings.push(SensorReading {
                         id: reading_elem.reading_id,
-                        sensor_id: sensors[sensor_index].id,
+                        sensor_id,
                         reading_type: SensorReadingType::from(reading_elem.reading_type),
                         label_original: reading_elem.label_original(),
                         label_user: reading_elem.label_user(),
