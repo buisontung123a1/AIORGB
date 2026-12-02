@@ -27,8 +27,15 @@ class SensorPanel {
   async initialize(): Promise<void> {
     if (this.initialized) return;
     
+    console.log('Initializing SensorPanel...');
+    
     // Initialize event bus for Tauri communication
-    await eventBus.initialize();
+    try {
+      await eventBus.initialize();
+      console.log('Event bus initialized');
+    } catch (e) {
+      console.warn('Event bus init failed (expected in browser):', e);
+    }
     
     // Subscribe to telemetry updates
     eventBus.onTelemetryUpdate((data: TelemetryUpdate) => {
@@ -41,23 +48,25 @@ class SensorPanel {
       this.updateStatusBanner(status.connected ? 'connected' : 'disconnected');
     });
 
-    // Load settings and layout
+    // Apply default config first
+    this.applyDefaultConfig();
+    
+    // Then try to load saved settings
     try {
       const settings = await this.loadSettings();
       const layout = await this.loadLayout();
-      
       this.applySettings(settings);
       this.applyLayout(layout);
+      console.log('Loaded saved config');
     } catch (e) {
       console.warn('Could not load saved config, using defaults:', e);
-      this.applyDefaultConfig();
     }
 
     // Start render loop
     this.widgetManager.startRenderLoop();
     this.initialized = true;
     
-    console.log('SensorPanel initialized');
+    console.log('SensorPanel initialized successfully');
   }
 
   private async loadSettings(): Promise<SettingsConfig> {

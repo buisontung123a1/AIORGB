@@ -6,7 +6,7 @@ use settings::{LayoutConfig, SettingsConfig};
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Emitter, Manager, WindowEvent,
+    AppHandle, Emitter, Manager,
 };
 
 #[tauri::command]
@@ -108,22 +108,10 @@ pub fn run() {
                 })
                 .build(app)?;
 
-            // Make window transparent and frameless
+            // Make window visible
             if let Some(window) = app.get_webview_window("main") {
-                // For true transparency on Windows
-                #[cfg(target_os = "windows")]
-                {
-                    // Window is already configured in tauri.conf.json
-                }
-
-                // Handle window close to minimize to tray instead
-                let window_clone = window.clone();
-                window.on_window_event(move |event| {
-                    if let WindowEvent::CloseRequested { api, .. } = event {
-                        api.prevent_close();
-                        let _ = window_clone.hide();
-                    }
-                });
+                let _ = window.show();
+                let _ = window.set_focus();
             }
 
             // Start telemetry polling
