@@ -2,7 +2,7 @@ import { eventBus } from './core/events';
 import { telemetryStore } from './core/store';
 import { WidgetManager } from './widgets/factory';
 import { BackgroundManager } from './background/manager';
-import type { LayoutConfig, SettingsConfig, TelemetryUpdate, TelemetryStatus } from './types/telemetry';
+import type { LayoutConfig, SettingsConfig, WidgetConfig, TelemetryUpdate, TelemetryStatus } from './types/telemetry';
 import { invoke } from '@tauri-apps/api/core';
 
 class SensorPanel {
@@ -11,6 +11,7 @@ class SensorPanel {
   private statusBanner: HTMLElement;
   private statusText: HTMLElement;
   private initialized = false;
+  private layoutCreated = false;
 
   constructor() {
     const widgetContainer = document.getElementById('widget-container')!;
@@ -34,13 +35,19 @@ class SensorPanel {
       await eventBus.initialize();
       console.log('Event bus initialized');
     } catch (e) {
-      console.warn('Event bus init failed (expected in browser):', e);
+      console.warn('Event bus init failed:', e);
     }
     
     // Subscribe to telemetry updates
     eventBus.onTelemetryUpdate((data: TelemetryUpdate) => {
       telemetryStore.update(data);
       this.updateStatusBanner(data.status);
+      
+      // Create layout on first data received
+      if (!this.layoutCreated && data.sensors.length > 0) {
+        this.createAutoLayout();
+        this.layoutCreated = true;
+      }
     });
 
     eventBus.onStatusChange((status: TelemetryStatus) => {
@@ -48,293 +55,137 @@ class SensorPanel {
       this.updateStatusBanner(status.connected ? 'connected' : 'disconnected');
     });
 
-    // Apply default config first
+    // Apply default background
     this.applyDefaultConfig();
-    
-    // Then try to load saved settings
-    try {
-      const settings = await this.loadSettings();
-      const layout = await this.loadLayout();
-      this.applySettings(settings);
-      this.applyLayout(layout);
-      console.log('Loaded saved config');
-    } catch (e) {
-      console.warn('Could not load saved config, using defaults:', e);
-    }
 
     // Start render loop
     this.widgetManager.startRenderLoop();
     this.initialized = true;
     
-    console.log('SensorPanel initialized successfully');
-  }
-
-  private async loadSettings(): Promise<SettingsConfig> {
-    try {
-      return await invoke<SettingsConfig>('load_settings');
-    } catch {
-      return this.getDefaultSettings();
-    }
-  }
-
-  private async loadLayout(): Promise<LayoutConfig> {
-    try {
-      return await invoke<LayoutConfig>('load_layout');
-    } catch {
-      return this.getDefaultLayout();
-    }
-  }
-
-  private applyLayout(layout: LayoutConfig): void {
-    this.widgetManager.loadLayout(layout.widgets);
-  }
-
-  private applySettings(settings: SettingsConfig): void {
-    this.backgroundManager.setBackground(settings.background);
-    this.backgroundManager.setOverlay(settings.overlay);
+    console.log('SensorPanel initialized');
   }
 
   private applyDefaultConfig(): void {
-    // Default animated particle background
+    // Dark gradient background
     this.backgroundManager.setBackground({
       type: 'particles',
       color: '#0a0a1a',
       tint: '#00ccff',
-      opacity: 0.6,
-      playbackSpeed: 1,
+      opacity: 0.4,
+      playbackSpeed: 0.5,
     });
 
     // Subtle vignette overlay
     this.backgroundManager.setOverlay({
       enabled: true,
       type: 'vignette',
-      opacity: 0.4,
+      opacity: 0.5,
       blur: 0,
     });
-
-    // Load default layout with example widgets
-    this.widgetManager.loadLayout(this.getDefaultLayout().widgets);
   }
 
-  private getDefaultSettings(): SettingsConfig {
-    return {
-      pollInterval: 500,
-      useMockData: false,
-      background: {
-        type: 'particles',
-        color: '#0a0a1a',
-        tint: '#00ccff',
-        opacity: 0.6,
-        playbackSpeed: 1,
-      },
-      overlay: {
-        enabled: true,
-        type: 'vignette',
-        opacity: 0.4,
-        blur: 0,
-      },
-      windowState: {
-        width: 800,
-        height: 480,
-        alwaysOnTop: true,
-        frameless: true,
-      },
-    };
-  }
+  private createAutoLayout(): void {
+    const sensors = telemetryStore.getAllSensors();
+    if (sensors.length === 0) {
+      console.log('No sensors available');
+      return;
+    }
 
-  private getDefaultLayout(): LayoutConfig {
-    return {
-      version: 1,
-      name: 'Default',
-      width: 800,
-      height: 480,
-      widgets: [
-        // CPU Temperature gauge
-        {
-          id: 'cpu-temp',
-          type: 'gauge',
-          x: 20,
-          y: 20,
-          width: 160,
-          height: 160,
-          sensorPath: '0/0', // Will be mapped to actual sensor
-          label: 'CPU',
-          unit: '°C',
-          min: 0,
-          max: 100,
-          thresholds: { warning: 70, critical: 85 },
+    console.log(`Found ${sensors.length} sensors, creating widgets...`);
+
+    const widgets: WidgetConfig[] = [];
+    let x = 20;
+    let y = 60; // Leave space for status banner
+
+    // Priority sensors to show
+    const priorities = ['CPU', 'GPU', 'Memory', 'Fan', 'Power', 'Temp'];
+    const addedLabels = new Set<string>();
+
+    for (const sensor of sensors) {
+      for (const reading of sensor.readings) {
+        const label = reading.labelUser || reading.labelOriginal;
+        const unit = reading.unit;
+        
+        // Skip duplicates and less important sensors
+        if (addedLabels.has(label)) continue;
+        if (widgets.length >= 8) break;
+
+        // Check if this is a priority sensor
+        const isPriority = priorities.some(p => 
+          label.toLowerCase().includes(p.toLowerCase()) ||
+          sensor.nameOriginal.toLowerCase().includes(p.toLowerCase())
+        );
+        
+        if (!isPriority && widgets.length >= 4) continue;
+
+        const path = `${sensor.id}/${reading.id}`;
+        
+        // Determine widget type
+        let widgetType: 'gauge' | 'graph' | 'text' | 'bar' = 'text';
+        let min = 0;
+        let max = 100;
+        let color = '#00ccff';
+
+        if (unit === '°C' || label.toLowerCase().includes('temp')) {
+          widgetType = 'gauge';
+          max = 100;
+          color = label.toLowerCase().includes('gpu') ? '#ff6600' : '#00ccff';
+        } else if (unit === '%') {
+          widgetType = 'gauge';
+          max = 100;
+          color = '#00ff88';
+        } else if (unit === 'RPM') {
+          widgetType = 'bar';
+          max = 3000;
+          color = '#aa66ff';
+        } else if (unit === 'W') {
+          widgetType = 'text';
+          max = 300;
+          color = '#ffcc00';
+        } else if (unit.includes('MHz')) {
+          widgetType = 'text';
+          max = 6000;
+          color = '#00ccff';
+        }
+
+        const widgetWidth = widgetType === 'gauge' ? 150 : (widgetType === 'bar' ? 280 : 130);
+        const widgetHeight = widgetType === 'gauge' ? 150 : (widgetType === 'bar' ? 35 : 70);
+
+        widgets.push({
+          id: `w-${widgets.length}`,
+          type: widgetType,
+          x: x,
+          y: y,
+          width: widgetWidth,
+          height: widgetHeight,
+          sensorPath: path,
+          label: label.length > 15 ? label.substring(0, 15) + '...' : label,
+          unit: unit,
+          min: min,
+          max: max,
+          thresholds: { warning: max * 0.7, critical: max * 0.85 },
           style: {
-            colorPrimary: '#00ccff',
-            colorSecondary: '#004466',
-            colorWarning: '#ffaa00',
-            colorCritical: '#ff4444',
-            showMinMax: true,
+            colorPrimary: color,
+            showMinMax: widgetType === 'gauge',
+            fontSize: widgetType === 'text' ? 22 : undefined,
           },
-        },
-        // GPU Temperature gauge
-        {
-          id: 'gpu-temp',
-          type: 'gauge',
-          x: 200,
-          y: 20,
-          width: 160,
-          height: 160,
-          sensorPath: '1/0',
-          label: 'GPU',
-          unit: '°C',
-          min: 0,
-          max: 100,
-          thresholds: { warning: 75, critical: 90 },
-          style: {
-            colorPrimary: '#ff6600',
-            colorSecondary: '#442200',
-            colorWarning: '#ffaa00',
-            colorCritical: '#ff4444',
-            showMinMax: true,
-          },
-        },
-        // CPU Usage graph
-        {
-          id: 'cpu-usage',
-          type: 'graph',
-          x: 380,
-          y: 20,
-          width: 400,
-          height: 120,
-          sensorPath: '0/1',
-          label: 'CPU Usage',
-          unit: '%',
-          min: 0,
-          max: 100,
-          style: {
-            colorPrimary: '#00ff88',
-            graphHistory: 30,
-          },
-        },
-        // RAM Usage bar
-        {
-          id: 'ram-usage',
-          type: 'bar',
-          x: 380,
-          y: 150,
-          width: 400,
-          height: 30,
-          sensorPath: '2/0',
-          label: 'RAM',
-          unit: '%',
-          min: 0,
-          max: 100,
-          thresholds: { warning: 80, critical: 95 },
-          style: {
-            colorPrimary: '#aa66ff',
-          },
-        },
-        // CPU Clock text
-        {
-          id: 'cpu-clock',
-          type: 'text',
-          x: 20,
-          y: 200,
-          width: 160,
-          height: 60,
-          sensorPath: '0/2',
-          label: 'CPU Clock',
-          unit: 'MHz',
-          style: {
-            fontSize: 28,
-            colorPrimary: '#00ccff',
-          },
-        },
-        // GPU Clock text
-        {
-          id: 'gpu-clock',
-          type: 'text',
-          x: 200,
-          y: 200,
-          width: 160,
-          height: 60,
-          sensorPath: '1/1',
-          label: 'GPU Clock',
-          unit: 'MHz',
-          style: {
-            fontSize: 28,
-            colorPrimary: '#ff6600',
-          },
-        },
-        // GPU Memory graph
-        {
-          id: 'gpu-mem',
-          type: 'graph',
-          x: 380,
-          y: 200,
-          width: 400,
-          height: 100,
-          sensorPath: '1/2',
-          label: 'GPU Memory',
-          unit: 'MB',
-          min: 0,
-          max: 8192,
-          style: {
-            colorPrimary: '#ff6600',
-            graphHistory: 30,
-          },
-        },
-        // Fan speed bars
-        {
-          id: 'fan-cpu',
-          type: 'bar',
-          x: 20,
-          y: 280,
-          width: 160,
-          height: 25,
-          sensorPath: '3/0',
-          label: 'CPU Fan',
-          unit: 'RPM',
-          min: 0,
-          max: 3000,
-          style: { colorPrimary: '#00ccff' },
-        },
-        {
-          id: 'fan-gpu',
-          type: 'bar',
-          x: 200,
-          y: 280,
-          width: 160,
-          height: 25,
-          sensorPath: '3/1',
-          label: 'GPU Fan',
-          unit: 'RPM',
-          min: 0,
-          max: 3000,
-          style: { colorPrimary: '#ff6600' },
-        },
-        // Power consumption
-        {
-          id: 'power-cpu',
-          type: 'text',
-          x: 20,
-          y: 320,
-          width: 160,
-          height: 50,
-          sensorPath: '4/0',
-          label: 'CPU Power',
-          unit: 'W',
-          style: { fontSize: 24, colorPrimary: '#ffcc00' },
-        },
-        {
-          id: 'power-gpu',
-          type: 'text',
-          x: 200,
-          y: 320,
-          width: 160,
-          height: 50,
-          sensorPath: '4/1',
-          label: 'GPU Power',
-          unit: 'W',
-          style: { fontSize: 24, colorPrimary: '#ffcc00' },
-        },
-      ],
-    };
+        });
+
+        addedLabels.add(label);
+
+        // Position next widget
+        x += widgetWidth + 20;
+        if (x > 600) {
+          x = 20;
+          y += widgetHeight + 20;
+        }
+      }
+    }
+
+    if (widgets.length > 0) {
+      this.widgetManager.loadLayout(widgets);
+      console.log(`Created ${widgets.length} widgets`);
+    }
   }
 
   private updateStatusBanner(status: string): void {
@@ -343,13 +194,12 @@ class SensorPanel {
     switch (status) {
       case 'connected':
       case 'mock':
-        // Hide after brief display on connect
-        this.statusText.textContent = status === 'mock' ? 'Mock Mode' : 'Connected';
+        this.statusText.textContent = status === 'mock' ? '● Mock Mode' : '● Connected';
         this.statusBanner.classList.add('connected');
-        setTimeout(() => this.statusBanner.classList.add('hidden'), 2000);
+        setTimeout(() => this.statusBanner.classList.add('hidden'), 3000);
         break;
       case 'disconnected':
-        this.statusText.textContent = 'HWiNFO64 not detected';
+        this.statusText.textContent = '○ HWiNFO64 not detected';
         this.statusBanner.classList.add('disconnected');
         break;
       default:
@@ -364,11 +214,9 @@ class SensorPanel {
   }
 }
 
-// Initialize app when DOM is ready
+// Initialize app
 document.addEventListener('DOMContentLoaded', async () => {
   const app = new SensorPanel();
   await app.initialize();
-  
-  // Expose for debugging
   (window as unknown as { sensorPanel: SensorPanel }).sensorPanel = app;
 });
