@@ -24,34 +24,62 @@ A lightweight, high-performance Windows desktop hardware monitoring dashboard us
 
 ## Quick Start
 
-### Prerequisites
-
-1. **Install HWiNFO64** and enable Shared Memory:
-   - Open HWiNFO64 → Settings → General/User Interface
-   - Check "Enable Shared Memory Support"
-   
-2. **Install Build Tools**:
-   ```powershell
-   # Install Rust
-   winget install Rustlang.Rustup
-   
-   # Install VS Build Tools
-   winget install Microsoft.VisualStudio.2022.BuildTools
-   # Then add C++ workload via VS Installer
-   ```
-
-### Building
+### Option 1: One-Click Setup (Recommended)
 
 ```powershell
-# Clone and install dependencies
-cd hwinfo-panel
-npm install
+# Clone the repo
+git clone https://github.com/buisontung123a1/AIORGB.git
+cd AIORGB
 
-# Development mode (hot-reload frontend, debug Rust)
-npm run tauri dev
+# Run setup script (installs Node.js, Rust, VS Build Tools)
+.\scripts\setup.bat
 
-# Production build
-npm run tauri build
+# Build the app
+.\scripts\build.bat
+```
+
+### Option 2: Manual Setup
+
+1. **Install Prerequisites:**
+   ```powershell
+   # Node.js
+   winget install OpenJS.NodeJS.LTS
+   
+   # Rust
+   winget install Rustlang.Rustup
+   
+   # VS Build Tools with C++ workload
+   winget install Microsoft.VisualStudio.2022.BuildTools
+   # Then run VS Installer and add "Desktop development with C++"
+   ```
+
+2. **Install HWiNFO64** and enable Shared Memory:
+   - Download from https://www.hwinfo.com/
+   - Open HWiNFO64 → Settings → General/User Interface
+   - Check "Enable Shared Memory Support"
+
+3. **Build:**
+   ```powershell
+   cd AIORGB
+   npm install
+   npm run tauri dev    # Development mode
+   npm run tauri build  # Production build
+   ```
+
+### Build Scripts
+
+| Script | Description |
+|--------|-------------|
+| `scripts\setup.bat` | Install all prerequisites automatically |
+| `scripts\build.bat` | Build debug version |
+| `scripts\build-release.bat` | Build optimized release version |
+
+PowerShell options:
+```powershell
+.\scripts\build.ps1 -Install      # Install prerequisites
+.\scripts\build.ps1               # Debug build
+.\scripts\build.ps1 -Release      # Release build  
+.\scripts\build.ps1 -FrontendOnly # Build frontend only
 ```
 
 ### Windows Defender Note
