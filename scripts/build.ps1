@@ -119,7 +119,29 @@ if (-not $FrontendOnly) {
     # MSVC
     $msvcPath = Find-MSVC
     if (-not $msvcPath) {
-        Write-Error "MSVC not found! Install Visual Studio Build Tools with C++ workload.`nRun: .\scripts\build.ps1 -Install"
+        Write-Host "  MSVC not found! Installing Visual Studio Build Tools..." -ForegroundColor Yellow
+        Write-Host "  This may take 5-10 minutes..." -ForegroundColor Gray
+        
+        $installerUrl = "https://aka.ms/vs/17/release/vs_buildtools.exe"
+        $installerPath = "$env:TEMP\vs_buildtools.exe"
+        
+        Write-Host "  Downloading installer..." -ForegroundColor Gray
+        Invoke-WebRequest -Uri $installerUrl -OutFile $installerPath -UseBasicParsing
+        
+        Write-Host "  Installing C++ Build Tools..." -ForegroundColor Gray
+        Start-Process -FilePath $installerPath -ArgumentList `
+            "--add", "Microsoft.VisualStudio.Workload.VCTools", `
+            "--add", "Microsoft.VisualStudio.Component.Windows11SDK.22621", `
+            "--includeRecommended", "--passive", "--norestart" -Wait
+        
+        Remove-Item $installerPath -Force -ErrorAction SilentlyContinue
+        
+        # Try to find MSVC again
+        $msvcPath = Find-MSVC
+        if (-not $msvcPath) {
+            Write-Error "MSVC installation failed! Please install Visual Studio Build Tools manually with C++ workload."
+        }
+        Write-Host "  MSVC installed successfully!" -ForegroundColor Green
     }
     Write-Host "  MSVC: $msvcPath" -ForegroundColor Green
     
