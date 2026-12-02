@@ -7,7 +7,6 @@ export class BackgroundManager {
   private mediaEl: HTMLVideoElement | HTMLImageElement | null = null;
   private canvasEl: HTMLCanvasElement | null = null;
   private particleBg: ParticleBackground | null = null;
-  private _currentConfig: BackgroundConfig | null = null;
 
   constructor(containerEl: HTMLElement, overlayEl: HTMLElement) {
     this.container = containerEl;
@@ -16,7 +15,6 @@ export class BackgroundManager {
 
   setBackground(config: BackgroundConfig): void {
     this.cleanup();
-    this._currentConfig = config;
 
     switch (config.type) {
       case 'none':
