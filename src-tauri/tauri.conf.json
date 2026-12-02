@@ -53,9 +53,5 @@
       "timestampUrl": ""
     }
   },
-  "plugins": {
-    "autostart": {
-      "macosLaunchAgent": false
-    }
-  }
+  "plugins": {}
 }
