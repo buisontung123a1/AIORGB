@@ -47,7 +47,7 @@ class SensorPanel {
       const layout = await this.loadLayout();
       
       this.applySettings(settings);
-      this.loadLayout(layout);
+      this.applyLayout(layout);
     } catch (e) {
       console.warn('Could not load saved config, using defaults:', e);
       this.applyDefaultConfig();
@@ -74,6 +74,10 @@ class SensorPanel {
     } catch {
       return this.getDefaultLayout();
     }
+  }
+
+  private applyLayout(layout: LayoutConfig): void {
+    this.widgetManager.loadLayout(layout.widgets);
   }
 
   private applySettings(settings: SettingsConfig): void {

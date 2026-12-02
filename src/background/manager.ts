@@ -7,7 +7,7 @@ export class BackgroundManager {
   private mediaEl: HTMLVideoElement | HTMLImageElement | null = null;
   private canvasEl: HTMLCanvasElement | null = null;
   private particleBg: ParticleBackground | null = null;
-  private currentConfig: BackgroundConfig | null = null;
+  private _currentConfig: BackgroundConfig | null = null;
 
   constructor(containerEl: HTMLElement, overlayEl: HTMLElement) {
     this.container = containerEl;
@@ -16,7 +16,7 @@ export class BackgroundManager {
 
   setBackground(config: BackgroundConfig): void {
     this.cleanup();
-    this.currentConfig = config;
+    this._currentConfig = config;
 
     switch (config.type) {
       case 'none':
@@ -159,7 +159,7 @@ export class BackgroundManager {
 
     if (config.blur && config.blur > 0) {
       this.overlayEl.style.backdropFilter = `blur(${config.blur}px)`;
-      this.overlayEl.style.webkitBackdropFilter = `blur(${config.blur}px)`;
+      (this.overlayEl.style as CSSStyleDeclaration & { webkitBackdropFilter: string }).webkitBackdropFilter = `blur(${config.blur}px)`;
     } else {
       this.overlayEl.style.backdropFilter = 'none';
     }
