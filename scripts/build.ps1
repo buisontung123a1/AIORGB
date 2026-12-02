@@ -181,15 +181,17 @@ if ($FrontendOnly) {
 }
 
 # Rust/Tauri
-Write-Host "`n  [2/2] Building Tauri backend..." -ForegroundColor Cyan
+Write-Host "`n  [2/2] Building Tauri app (frontend bundled)..." -ForegroundColor Cyan
 Write-Host "        (This may take a few minutes on first build)" -ForegroundColor Gray
-Push-Location "$projectRoot\src-tauri"
+Push-Location "$projectRoot"
 
 if ($Release) {
-    cargo build --release
+    Write-Host "        Building RELEASE version..." -ForegroundColor Gray
+    npx tauri build
     $binaryPath = "$projectRoot\src-tauri\target\release\hwinfo-panel.exe"
 } else {
-    cargo build
+    Write-Host "        Building DEBUG version..." -ForegroundColor Gray
+    npx tauri build --debug
     $binaryPath = "$projectRoot\src-tauri\target\debug\hwinfo-panel.exe"
 }
 
