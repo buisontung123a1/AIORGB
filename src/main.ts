@@ -56,6 +56,10 @@ class SensorPanel {
 
     // Apply default background
     this.applyDefaultConfig();
+    
+    // Create initial layout (will show test widgets if no data yet)
+    this.createAutoLayout();
+    this.layoutCreated = true;
 
     // Start render loop
     this.widgetManager.startRenderLoop();
@@ -85,8 +89,79 @@ class SensorPanel {
 
   private createAutoLayout(): void {
     const sensors = telemetryStore.getAllSensors();
+    console.log('Creating layout, sensors:', sensors);
+    
     if (sensors.length === 0) {
-      console.log('No sensors available');
+      console.log('No sensors, creating test widgets');
+      // Create test widgets to verify rendering works
+      const testWidgets: WidgetConfig[] = [
+        {
+          id: 'test-1',
+          type: 'gauge',
+          x: 50,
+          y: 80,
+          width: 150,
+          height: 150,
+          label: 'CPU Temp',
+          unit: '°C',
+          min: 0,
+          max: 100,
+          thresholds: { warning: 70, critical: 85 },
+          style: { colorPrimary: '#00ccff', showMinMax: true },
+        },
+        {
+          id: 'test-2',
+          type: 'gauge',
+          x: 220,
+          y: 80,
+          width: 150,
+          height: 150,
+          label: 'GPU Temp',
+          unit: '°C',
+          min: 0,
+          max: 100,
+          thresholds: { warning: 75, critical: 90 },
+          style: { colorPrimary: '#ff6600', showMinMax: true },
+        },
+        {
+          id: 'test-3',
+          type: 'text',
+          x: 400,
+          y: 100,
+          width: 150,
+          height: 80,
+          label: 'CPU Clock',
+          unit: 'MHz',
+          style: { colorPrimary: '#00ff88', fontSize: 28 },
+        },
+        {
+          id: 'test-4',
+          type: 'bar',
+          x: 50,
+          y: 260,
+          width: 300,
+          height: 35,
+          label: 'CPU Usage',
+          unit: '%',
+          min: 0,
+          max: 100,
+          style: { colorPrimary: '#aa66ff' },
+        },
+        {
+          id: 'test-5',
+          type: 'graph',
+          x: 400,
+          y: 200,
+          width: 350,
+          height: 120,
+          label: 'History',
+          unit: '%',
+          min: 0,
+          max: 100,
+          style: { colorPrimary: '#00ccff', graphHistory: 30 },
+        },
+      ];
+      this.widgetManager.loadLayout(testWidgets);
       return;
     }
 
