@@ -2,8 +2,7 @@ import { eventBus } from './core/events';
 import { telemetryStore } from './core/store';
 import { WidgetManager } from './widgets/factory';
 import { BackgroundManager } from './background/manager';
-import type { LayoutConfig, SettingsConfig, WidgetConfig, TelemetryUpdate, TelemetryStatus } from './types/telemetry';
-import { invoke } from '@tauri-apps/api/core';
+import type { WidgetConfig, TelemetryUpdate, TelemetryStatus } from './types/telemetry';
 
 class SensorPanel {
   private widgetManager: WidgetManager;
